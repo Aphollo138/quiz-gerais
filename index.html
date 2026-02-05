@@ -1,0 +1,444 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Quiz de Conhecimentos</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/x-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🤔</text></svg>">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, #1e0033, #3c096c);
+      overflow-x: hidden;
+    }
+    .fade-in { animation: fadeIn 0.5s ease-in-out forwards; }
+    .fade-out { animation: fadeOut 0.5s ease-in-out forwards; }
+    .slide-in-up { animation: slideInUp 0.5s ease-in-out forwards; }
+    @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+    @keyframes fadeOut { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.95); } }
+    @keyframes slideInUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .confetti {
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        opacity: 0;
+        animation: confetti-fall 2s ease-out forwards;
+    }
+    @keyframes confetti-fall {
+        0% { transform: translateY(0) rotateZ(0); opacity: 1; }
+        100% { transform: translateY(100vh) rotateZ(720deg); opacity: 0; }
+    }
+    .btn-primary {
+      @apply bg-purple-600 text-white font-bold py-3 px-6 text-lg md:px-8 md:text-xl rounded-full transition-all duration-300 ease-in-out transform hover:scale-110 hover:bg-purple-500 shadow-[0_0_15px_rgba(168,85,247,0.5)] hover:shadow-[0_0_25px_rgba(168,85,247,0.8)];
+    }
+     .btn-secondary {
+      @apply bg-purple-900/50 text-purple-200 font-bold py-2 px-5 rounded-full transition-all duration-300 ease-in-out hover:bg-purple-800/70;
+    }
+    .card {
+      @apply bg-black bg-opacity-30 p-6 md:p-8 rounded-2xl shadow-2xl backdrop-blur-sm border border-purple-500/30;
+    }
+    #circular-timer {
+      position: fixed;
+      top: 15px;
+      right: 15px;
+      width: 60px;
+      height: 60px;
+      z-index: 100;
+    }
+    @media (min-width: 768px) {
+      #circular-timer {
+        width: 80px;
+        height: 80px;
+      }
+    }
+    #circular-timer svg {
+      transform: rotate(-90deg);
+    }
+    #timer-progress {
+      transition: stroke-dashoffset 1s linear, stroke 0.5s linear;
+    }
+    .timer-text {
+      font-family: 'Poppins', sans-serif;
+      font-weight: bold;
+      font-size: 24px;
+    }
+     @media (min-width: 768px) {
+      .timer-text {
+        font-size: 28px;
+      }
+    }
+  </style>
+<link rel="stylesheet" href="/index.css">
+</head>
+<body class="bg-gray-900 text-white flex items-center justify-center min-h-screen py-8">
+
+  <!-- Circular Timer -->
+  <div id="circular-timer" class="hidden">
+    <svg viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="45" class="text-purple-900/50" stroke-width="10" fill="transparent" />
+      <circle id="timer-progress" cx="50" cy="50" r="45" class="text-green-500" stroke-width="10" fill="transparent" stroke-linecap="round" />
+      <text id="timer-text" x="50" y="50" dominant-baseline="central" text-anchor="middle" fill="white" class="timer-text" transform="rotate(90 50 50)">25</text>
+    </svg>
+  </div>
+
+  <div class="w-full max-w-2xl mx-auto p-4 relative">
+    
+    <!-- Audio Elements -->
+    <audio id="tickSound" preload="auto"></audio>
+    <audio id="correctSound" preload="auto"></audio>
+    <audio id="wrongSound" preload="auto"></audio>
+
+    <!-- Confetti Container -->
+    <div id="confettiContainer" class="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none"></div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="text-center card fade-in">
+      <h1 class="text-3xl md:text-5xl font-bold mb-4 text-purple-300">Quiz de Conhecimentos</h1>
+      <p class="text-base md:text-lg text-gray-300 mb-8">Teste suas habilidades e veja quantos pontos você consegue!</p>
+      
+      <div class="flex justify-center mb-8">
+        <button id="start-btn" class="btn-primary">Iniciar</button>
+      </div>
+
+      <button id="how-to-play-btn" class="btn-secondary">Como Jogar</button>
+    </div>
+
+    <!-- Quiz Screen -->
+    <div id="quiz-screen" class="hidden card">
+      <!-- Header -->
+      <div class="flex justify-between items-center text-gray-300 mb-6">
+        <span id="question-counter"></span>
+        <span id="score-display" class="font-semibold"></span>
+      </div>
+
+      <!-- Question -->
+      <h2 id="question-text" class="text-xl md:text-3xl font-semibold text-center mb-8 min-h-[100px] flex items-center justify-center"></h2>
+
+      <!-- Options -->
+      <div id="options-container" class="flex flex-col space-y-4"></div>
+
+      <!-- Feedback and Next Button -->
+      <div id="feedback-container" class="mt-8 text-center hidden">
+          <div id="feedback-box" class="p-4 rounded-lg">
+              <h3 id="feedback-title" class="text-xl font-bold mb-2"></h3>
+              <p id="feedback-explanation"></p>
+          </div>
+          <button id="next-btn" class="mt-6 btn-primary hidden">Próxima Pergunta</button>
+      </div>
+    </div>
+
+    <!-- Result Screen -->
+    <div id="result-screen" class="hidden text-center card">
+      <h2 class="text-3xl md:text-5xl font-bold mb-4 text-purple-300">Fim de Jogo!</h2>
+      <p id="final-score" class="text-xl md:text-2xl text-gray-300 mb-8"></p>
+      <button id="play-again-btn" class="btn-primary">
+        Jogar Novamente
+      </button>
+    </div>
+  </div>
+
+  <!-- Instructions Modal -->
+  <div id="instructions-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50 fade-in">
+    <div class="card w-full max-w-lg text-center relative">
+      <button id="close-modal-btn" class="absolute top-4 right-4 text-3xl text-purple-300 hover:text-white">&times;</button>
+      <h2 class="text-2xl md:text-3xl font-bold mb-4 text-purple-300">Como Jogar</h2>
+      <ul class="text-left space-y-3 text-gray-300">
+        <li><strong>1. Tempo:</strong> Você tem 25 segundos para responder cada pergunta.</li>
+        <li><strong>2. Resposta:</strong> Clique na alternativa que você acha correta.</li>
+        <li><strong>3. Pontuação:</strong> Cada resposta certa vale 1 ponto.</li>
+        <li><strong>4. Feedback:</strong> Após responder, a explicação da resposta correta será exibida.</li>
+        <li><strong>5. Avançar:</strong> Clique em "Próxima Pergunta" para continuar.</li>
+      </ul>
+    </div>
+  </div>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+    // ===================================================================
+    // ÁUDIOS - Cole os links dos seus áudios online aqui
+    // ===================================================================
+    const AUDIO_TICTAC = 'https://files.catbox.moe/zns984.mp3';
+    const AUDIO_ACERTO = 'https://files.catbox.moe/prjjzp.mp3';
+    const AUDIO_ERRO = 'https://files.catbox.moe/cu24sr.mp3';
+    // ===================================================================
+
+    const QUIZ_QUESTIONS = [
+        { question: "Qual dos '5S' se concentra em manter e aprimorar os primeiros três 'S' (Seiri, Seiton e Seiso) de forma contínua?", options: [ { text: "Senso de Padronização (Seiketsu)", correct: true }, { text: "Senso de Autodisciplina (Shitsuke)", correct: false }, { text: "Senso de Utilização (Seiri)", correct: false } ], explanation: "O 'Seiketsu' (Senso de Padronização) foca em criar padrões visuais e procedimentos para que a organização e a limpeza alcançadas com os 3 primeiros 'S' se tornem um hábito." },
+        { question: "Quais os principais tipos de apoio oferecidos pelo PAP?", options: [ { text: "Apenas apoio psicológico e jurídico", correct: false }, { text: "Apenas apoio financeiro", correct: false }, { text: "Apoio psicológico, jurídico e financeiro", correct: true } ], explanation: "O Programa de Apoio Pessoal (PAP) é completo e oferece suporte em diversas áreas (psicológica, jurídica e financeira) para auxiliar os colaboradores em diferentes momentos da vida." },
+        { question: "Quais os 3 níveis de maturidade das questões do VERA?", options: [ { text: "Enraizar, Fortalecer e Regenerar", correct: true }, { text: "Junior, Pleno e Senior", correct: false }, { text: "Fundamentos, Manter e Melhorar", correct: false } ], explanation: "Os níveis de maturidade do VERA (Visão de Excelência em Rotinas e Atividades) são progressivos: 'Enraizar' para estabelecer a base, 'Fortalecer' para consolidar as práticas, e 'Regenerar' para inovar e buscar a melhoria contínua." },
+        { question: "O Seiso (Senso de Limpeza) é mais do que limpar. Para o VERA, qual prática demonstra um nível de excelência (Nota 3) no Seiso?", options: [ { text: "Ter uma rotina de limpeza diária bem definida e executada pela equipe.", correct: false }, { text: "Ter um faxineiro dedicado limpando a área 24 horas por dia.", correct: false }, { text: "Analisar a causa raiz da sujeira (ex: vazamentos) e implementar ações para que a área não suje mais.", correct: true } ], explanation: "A excelência no Seiso não é sobre limpar mais, mas sobre 'não sujar'. Isso significa identificar e eliminar as fontes de sujeira, o que é uma abordagem proativa e mais eficiente." },
+        { question: "No final da linha de separação, o que faz a máquina de 'hot melt'?", options: [ { text: "Ela imprime a etiqueta de transporte com o endereço do cliente.", correct: false }, { text: "Ela esquenta a caixa para o produto não passar frio.", correct: false }, { text: "Ela aplica uma cola quente para fechar a caixa de forma segura e automatizada.", correct: true } ], explanation: "A máquina de 'hot melt' (cola quente) é um sistema automatizado que aplica um adesivo termoplástico para selar as caixas de papelão, garantindo um fechamento rápido e seguro." },
+        { question: "Se você identifica uma pequena melhoria que aumenta a segurança na sua área, qual ferramenta de gestão pode ser usada para registrar e acompanhar essa ação?", options: [ { text: "A ferramenta SIGA, que permite o registro e acompanhamento de melhorias.", correct: true }, { text: "O sistema WMS, que serve para controlar o estoque.", correct: false }, { text: "O Romaneio de Carga, que é um documento de transporte.", correct: false } ], explanation: "O SIGA (Sistema Integrado de Gestão de Ações) é a ferramenta ideal para registrar, delegar e acompanhar a execução de ações de melhoria, segurança ou correção em um ambiente operacional." },
+        { question: "Como fortalecemos os processos de qualidade no CD?", options: [ { text: "Através da análise de dados e da colaboração com as transportadoras.", correct: false }, { text: "Com a contratação de mais colaboradores para a área.", correct: false }, { text: "Através da análise de dados e da implementação de ações para a melhoria contínua.", correct: true } ], explanation: "A qualidade é fortalecida por um ciclo contínuo: coletar e analisar dados para encontrar a causa raiz dos problemas e, em seguida, implementar ações corretivas e preventivas." },
+        { question: "O que são produtos com dano?", options: [ { text: "Amassados, rasgados, molhados, riscados, sujos ou quebrados.", correct: true }, { text: "Produtos com embalagem amassada, mas que ainda podem ser usados.", correct: false }, { text: "Cartucho aberto/descolado ou codificação ilegível.", correct: false } ], explanation: "Dano refere-se a qualquer avaria física no produto que comprometa sua integridade ou aparência, como quebras, rasgos, amassados, etc., geralmente causados por manuseio incorreto." },
+        { question: "Por qual canal é possível solicitar ajuda através da assistente virtual Ângela?", options: [ { text: "Via WhatsApp.", correct: true }, { text: "Apenas por e-mail.", correct: false }, { text: "Via telefone (0800).", correct: false } ], explanation: "A assistente virtual Ângela oferece um canal de comunicação moderno e acessível via WhatsApp, garantindo um acesso rápido e confidencial ao suporte necessário." },
+        { question: "Se um produto devolvido é classificado como 'Produto com Pequena Avaria', o que pode acontecer com ele?", options: [ { text: "Ele é devolvido ao cliente da mesma forma.", correct: false }, { text: "Ele pode ser enviado para a área de reembalagem ou recondicionamento.", correct: true }, { text: "Ele é jogado fora imediatamente.", correct: false } ], explanation: "Para evitar perdas, produtos com avarias leves podem ser recuperados. A área de reembalagem ou recondicionamento avalia e tenta restaurar o item para que ele possa ser vendido." },
+        { question: "Quais são os pilares do VERA?", options: [ { text: "Gente, Gestão, Manutenção, Qualidade, Planejamento, Intralog, Segurança.", correct: true }, { text: "TPM, SHE, MQ, MA, ME, MP, E&T.", correct: false }, { text: "Cultura, Negócio, Cliente, Resultados, Processos, Gente, Gestão.", correct: false } ], explanation: "O programa VERA é sustentado por 7 pilares essenciais que cobrem todas as áreas críticas da operação: Gente, Gestão, Manutenção, Qualidade, Planejamento, Intralogística e Segurança." },
+        { question: "O que significa 'cross-docking' na prática para um operador?", options: [ { text: "É o nome da marca das empilhadeiras.", correct: false }, { text: "Significa que você precisa cruzar a doca correndo para bater a meta.", correct: false }, { text: "Você pega um produto que chega e ele já vai direto para a expedição.", correct: true } ], explanation: "'Cross-docking' é um processo logístico onde a mercadoria recebida é despachada o mais rápido possível, sem ser armazenada. Ela literalmente 'cruza a doca' do recebimento para a expedição." },
+        { question: "O que a documentação das ordens de serviço (OS) de Manutenção Preventiva permite?", options: [ { text: "Apenas o registro do serviço.", correct: false }, { text: "O agendamento da próxima manutenção.", correct: false }, { text: "A rastreabilidade das intervenções.", correct: true } ], explanation: "Documentar as OS é crucial para criar um histórico do equipamento. Isso permite rastrear intervenções passadas, analisar falhas recorrentes e planejar manutenções futuras com mais precisão." },
+        { question: "O que a gestão visual das etiquetas de manutenção permite?", options: [ { text: "A identificação rápida e intuitiva dos problemas no campo.", correct: true }, { text: "O registro manual de falhas.", correct: false }, { text: "Apenas a comunicação de problemas.", correct: false } ], explanation: "A gestão visual usa cores e símbolos para comunicar o status de um equipamento de forma instantânea. Uma etiqueta vermelha, por exemplo, informa a todos que a máquina precisa de atenção urgente." },
+        { question: "Como devem ser as caixas a serem reutilizadas para a separação de pedidos?", options: [ { text: "Podem ser amassadas ou sujas.", correct: false }, { text: "Devem ser verificadas quanto à sua qualidade e integridade.", correct: true }, { text: "Não podem ser reutilizadas.", correct: false } ], explanation: "Para garantir que o produto chegue em perfeito estado ao cliente, qualquer caixa reutilizada deve passar por uma inspeção de qualidade para garantir que não tenha rasgos, furos ou amassados." },
+        { question: "Como garantir a qualidade nos processos de recebimento?", options: [ { text: "Verificar se os veículos chegam no horário.", correct: false }, { text: "A equipe de recebimento deve usar uniformes padronizados.", correct: false }, { text: "Ter procedimentos de inspeção, conferência e segregação de volumes não conformes.", correct: true } ], explanation: "Um processo de recebimento de qualidade é baseado em procedimentos claros: inspecionar a carga, conferir se corresponde ao pedido e separar imediatamente qualquer item que não esteja em conformidade." },
+        { question: "O que deve ser feito em caso de desvio de qualidade em um produto?", options: [ { text: "O produto deve ser enviado para o cliente.", correct: false }, { text: "Apenas o líder deve ser comunicado.", correct: false }, { text: "O produto deve ser imediatamente segregado e o líder/qualidade comunicado.", correct: true } ], explanation: "A ação imediata correta é segregar (isolar) o produto não conforme para evitar que ele seja misturado ao estoque bom, e então comunicar a liderança e o setor de qualidade para a devida tratativa." },
+        { question: "Por que o checklist de devolução exige um espaço segregado para a tratativa dos itens?", options: [ { text: "Porque os produtos devolvidos são sujos e podem contaminar o armazém.", correct: false }, { text: "Para evitar que produtos devolvidos se misturem com o estoque bom.", correct: true }, { text: "Apenas para facilitar o trabalho da equipe de devolução.", correct: false } ], explanation: "A segregação é fundamental para o controle de qualidade. Ela garante que produtos devolvidos, que podem estar danificados ou não conformes, não retornem acidentalmente ao estoque principal." }
+    ];
+    
+    const TIMER_SECONDS = 25;
+
+    // DOM Elements
+    const startScreen = document.getElementById('start-screen');
+    const quizScreen = document.getElementById('quiz-screen');
+    const resultScreen = document.getElementById('result-screen');
+    const circularTimerEl = document.getElementById('circular-timer');
+    const timerProgress = document.getElementById('timer-progress');
+    const timerText = document.getElementById('timer-text');
+    
+    const startBtn = document.getElementById('start-btn');
+    const howToPlayBtn = document.getElementById('how-to-play-btn');
+    const instructionsModal = document.getElementById('instructions-modal');
+    const closeModalBtn = document.getElementById('close-modal-btn');
+    
+    const nextBtn = document.getElementById('next-btn');
+    const playAgainBtn = document.getElementById('play-again-btn');
+    const questionCounter = document.getElementById('question-counter');
+    const scoreDisplay = document.getElementById('score-display');
+    const questionText = document.getElementById('question-text');
+    const optionsContainer = document.getElementById('options-container');
+    const feedbackContainer = document.getElementById('feedback-container');
+    const feedbackBox = document.getElementById('feedback-box');
+    const feedbackTitle = document.getElementById('feedback-title');
+    const feedbackExplanation = document.getElementById('feedback-explanation');
+    const finalScoreEl = document.getElementById('final-score');
+    const confettiContainer = document.getElementById('confettiContainer');
+    const tickSound = document.getElementById('tickSound');
+    const correctSound = document.getElementById('correctSound');
+    const wrongSound = document.getElementById('wrongSound');
+
+    // State
+    let questions = [];
+    let currentQuestionIndex = 0;
+    let score = 0;
+    let timer;
+    let timerInterval;
+    let isAnswered = false;
+    const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * 45;
+
+    function init() {
+        tickSound.src = AUDIO_TICTAC;
+        correctSound.src = AUDIO_ACERTO;
+        wrongSound.src = AUDIO_ERRO;
+        tickSound.load();
+        correctSound.load();
+        wrongSound.load();
+
+        startBtn.addEventListener('click', () => {
+            startQuiz('all');
+        });
+
+        howToPlayBtn.addEventListener('click', () => instructionsModal.classList.remove('hidden'));
+        closeModalBtn.addEventListener('click', () => instructionsModal.classList.add('hidden'));
+
+        nextBtn.addEventListener('click', nextQuestion);
+        playAgainBtn.addEventListener('click', () => switchScreen(resultScreen, startScreen));
+    }
+    
+    function startQuiz(numQuestions) {
+        const allQuestions = shuffleArray([...QUIZ_QUESTIONS]);
+        if (numQuestions === 'all') {
+            questions = allQuestions;
+        } else {
+            questions = allQuestions.slice(0, parseInt(numQuestions));
+        }
+
+        currentQuestionIndex = 0;
+        score = 0;
+        
+        switchScreen(startScreen, quizScreen);
+        circularTimerEl.classList.remove('hidden');
+        displayQuestion();
+    }
+    
+    function displayQuestion() {
+        isAnswered = false;
+        feedbackContainer.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+        
+        const question = questions[currentQuestionIndex];
+        
+        questionCounter.textContent = `Pergunta ${currentQuestionIndex + 1} / ${questions.length}`;
+        scoreDisplay.textContent = `Pontos: ${score}`;
+        questionText.textContent = question.question;
+        
+        optionsContainer.innerHTML = '';
+        question.options.forEach(option => {
+            const button = document.createElement('button');
+            button.textContent = option.text;
+            button.className = 'p-4 w-full text-left rounded-lg border-2 text-base md:text-lg transition-all duration-300 ease-in-out border-purple-400 hover:bg-purple-700 hover:border-purple-300';
+            button.onclick = () => selectAnswer(button, option);
+            optionsContainer.appendChild(button);
+        });
+        
+        quizScreen.classList.remove('fade-in');
+        void quizScreen.offsetWidth;
+        quizScreen.classList.add('slide-in-up');
+        
+        startTimer();
+    }
+    
+    function startTimer() {
+        timer = TIMER_SECONDS;
+        timerText.textContent = timer;
+        timerProgress.style.strokeDasharray = CIRCLE_CIRCUMFERENCE;
+        timerProgress.style.strokeDashoffset = 0;
+        timerProgress.setAttribute('class', 'text-green-500');
+
+        tickSound.loop = true;
+        tickSound.currentTime = 0;
+        tickSound.play().catch(e => console.error("Audio play failed:", e));
+        
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            timer--;
+            const progress = timer / TIMER_SECONDS;
+            timerText.textContent = timer;
+            timerProgress.style.strokeDashoffset = CIRCLE_CIRCUMFERENCE * (1 - progress);
+
+            if (timer <= 5) {
+              timerProgress.setAttribute('class', 'text-red-500');
+            } else if (timer <= 12) {
+              timerProgress.setAttribute('class', 'text-yellow-500');
+            }
+
+            if (timer <= 0) {
+                handleTimeout();
+            }
+        }, 1000);
+    }
+    
+    function stopTimer() {
+        clearInterval(timerInterval);
+        tickSound.pause();
+    }
+    
+    function handleTimeout() {
+        stopTimer();
+        wrongSound.play().catch(e => console.error("Audio play failed:", e));
+        isAnswered = true;
+        showFeedback(false, null);
+    }
+
+    function selectAnswer(button, option) {
+        if (isAnswered) return;
+        isAnswered = true;
+        stopTimer();
+        
+        if (option.correct) {
+            score++;
+            correctSound.play().catch(e => console.error("Audio play failed:", e));
+            triggerConfetti();
+        } else {
+            wrongSound.play().catch(e => console.error("Audio play failed:", e));
+        }
+
+        showFeedback(option.correct, button);
+    }
+
+    function showFeedback(isCorrect, clickedButton) {
+        const question = questions[currentQuestionIndex];
+
+        Array.from(optionsContainer.children).forEach((btn, index) => {
+            const opt = question.options[index];
+            btn.disabled = true;
+            btn.classList.remove('hover:bg-purple-700', 'hover:border-purple-300');
+            
+            if (opt.correct) {
+                btn.className += ' bg-green-600 border-green-400 scale-105';
+            } else if (btn === clickedButton) {
+                 btn.className += ' bg-red-600 border-red-400';
+            } else {
+                 btn.className += ' border-purple-400 opacity-60';
+            }
+        });
+
+        if (isCorrect) {
+            feedbackBox.className = 'p-4 rounded-lg bg-green-900/50 border border-green-500';
+            feedbackTitle.className = 'text-xl font-bold mb-2 text-green-300';
+            feedbackTitle.textContent = '✅ Correto!';
+            feedbackExplanation.className = 'text-green-200';
+        } else {
+            feedbackBox.className = 'p-4 rounded-lg bg-red-900/50 border border-red-500';
+            feedbackTitle.className = 'text-xl font-bold mb-2 text-red-300';
+            feedbackTitle.textContent = '❌ Incorreto!';
+            feedbackExplanation.className = 'text-red-200';
+        }
+        feedbackExplanation.textContent = question.explanation;
+        feedbackContainer.classList.remove('hidden');
+        feedbackContainer.classList.add('fade-in');
+        nextBtn.classList.remove('hidden');
+    }
+    
+    function nextQuestion() {
+        currentQuestionIndex++;
+        if (currentQuestionIndex < questions.length) {
+            displayQuestion();
+        } else {
+            showResult();
+        }
+    }
+    
+    function showResult() {
+        finalScoreEl.innerHTML = `Sua pontuação final é: <span class="font-bold text-3xl md:text-4xl text-fuchsia-400">${score} / ${questions.length}</span>`;
+        circularTimerEl.classList.add('hidden');
+        switchScreen(quizScreen, resultScreen);
+    }
+    
+    function switchScreen(from, to) {
+        if (from) {
+            from.classList.remove('fade-in', 'slide-in-up');
+            from.classList.add('fade-out');
+            setTimeout(() => from.classList.add('hidden'), 500);
+        }
+        if (to) {
+            setTimeout(() => {
+                to.classList.remove('hidden', 'fade-out');
+                to.classList.add('fade-in');
+            }, from ? 500 : 0);
+        }
+    }
+
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+    
+    function triggerConfetti() {
+        for (let i = 0; i < 50; i++) {
+            const confetti = document.createElement('div');
+            confetti.className = 'confetti';
+            const x = Math.random() * 100;
+            const y = Math.random() * 100;
+            const color = `hsl(${Math.random() * 360}, 100%, 50%)`;
+            confetti.style.left = `${x}%`;
+            confetti.style.top = `${y}%`;
+            confetti.style.backgroundColor = color;
+            confettiContainer.appendChild(confetti);
+            setTimeout(() => confetti.remove(), 2000);
+        }
+    }
+    
+    init();
+});
+</script>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>
